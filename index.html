@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
   <style>
     html, body {
       height: 100%;
@@ -36,18 +36,160 @@
     }
     p {
       margin: 0;
-      font-family: 'Caveat', cursive;
-      font-weight: 600;
+      font-family: 'VT323', 'Courier New', monospace;
+      font-weight: 400;
       font-size: clamp(1.5rem, 5vw, 2.75rem);
       color: #2f472f;
       text-align: center;
+    }
+    .untyped {
+      visibility: hidden;
+    }
+    .caret {
+      display: inline-block;
+      position: relative;
+      width: 0;
+    }
+    .caret::after {
+      content: "";
+      position: absolute;
+      left: 1px;
+      bottom: 0;
+      width: 0.5em;
+      height: 0.1em;
+      background: currentColor;
+      animation: blink 0.6s steps(1) infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   </style>
 </head>
 <body>
   <main>
     <img src="barky.svg" alt="Barky">
-    <p>just sitting here wondering what to do next</p>
+    <p id="caption"><span class="sr-only">just sitting here wondering what to do next.</span><span aria-hidden="true"><span class="typed"></span><span class="caret"></span><span class="untyped">just sitting here wondering what to do next.</span></span></p>
   </main>
+  <script>
+    (function () {
+      var caption = document.getElementById('caption');
+      var typed = caption.querySelector('.typed');
+      var caret = caption.querySelector('.caret');
+      var untyped = caption.querySelector('.untyped');
+      var srText = caption.querySelector('.sr-only');
+
+      var phrases = [
+        'just sitting here wondering what to do next.',
+        'waiting for something. not sure what.',
+        'just sitting here.',
+        'waiting for the kettle to boil. there is no kettle.',
+        'thinking about it. still thinking.',
+        'this rock is surprisingly comfortable.',
+        'any minute now.',
+        'looking at something over there.',
+        'watching the world go by.',
+        'not lost. just pausing.',
+        'waiting for inspiration to show up.',
+        "it'll come to me.",
+        'taking five. maybe ten.',
+        "pretty sure i'm early.",
+        'waiting for the signal.',
+        'just me and this rock.',
+        'contemplating the next move.',
+        'hmm.',
+        'holding this spot for later.',
+        'had a thought. lost it.',
+        'still here.'
+      ];
+
+      // Shuffle-bag: every phrase is shown once before any repeats,
+      // and the same phrase never appears twice in a row.
+      var bag = [];
+      var text = '';
+      function nextPhrase() {
+        if (!bag.length) {
+          bag = phrases.slice();
+          for (var j = bag.length - 1; j > 0; j--) {
+            var k = Math.floor(Math.random() * (j + 1));
+            var tmp = bag[j]; bag[j] = bag[k]; bag[k] = tmp;
+          }
+          if (bag[bag.length - 1] === text) bag.unshift(bag.pop());
+        }
+        text = bag.pop();
+        srText.textContent = text;
+      }
+
+      function show(n) {
+        typed.textContent = text.slice(0, n);
+        untyped.textContent = text.slice(n);
+      }
+
+      nextPhrase();
+      show(0);
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        show(text.length);
+        caret.remove();
+        return;
+      }
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      // Random pause before the next character, with longer hesitations
+      // after spaces and the occasional "thinking" pause.
+      function delayAfter(ch) {
+        var d = rand(45, 160);
+        if (ch === ' ') d += rand(40, 180);
+        if (Math.random() < 0.07) d += rand(250, 650);
+        return d;
+      }
+
+      var i = 0;
+      function type() {
+        i++;
+        show(i);
+        if (i < text.length) {
+          setTimeout(type, delayAfter(text[i - 1]));
+        } else {
+          setTimeout(erase, 2000);
+        }
+      }
+
+      // Backspacing is quicker and steadier than typing.
+      function erase() {
+        i--;
+        show(i);
+        if (i > 0) {
+          setTimeout(erase, rand(30, 70));
+        } else {
+          setTimeout(function () {
+            nextPhrase();
+            show(0);
+            setTimeout(type, rand(150, 300));
+          }, rand(400, 700));
+        }
+      }
+
+      function start() {
+        setTimeout(type, rand(150, 300));
+      }
+
+      // Wait for the web font so the layout doesn't jump mid-typing.
+      var ready = document.fonts && document.fonts.ready
+        ? document.fonts.ready
+        : Promise.resolve();
+      ready.then(function () { setTimeout(start, 600); });
+    })();
+  </script>
 </body>
 </html>
